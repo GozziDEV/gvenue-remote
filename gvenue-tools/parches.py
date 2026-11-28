@@ -235,3 +235,100 @@ def parche_10():
         }
         let carries_offer = webrtc_offerer.as_ref().and_then(|g| g.stream()).is_some();''')
 parche_10()
+
+# 11) 28-nov (Javier: «agregar el logo y banner»): banner GVenue® sin degradés, teal en vez de azul,
+#     sin la sugerencia «configure su propio servidor», datos del .exe portable y banner del repo.
+def parche_11():
+    H = 'flutter/lib/desktop/pages/desktop_home_page.dart'
+    rep(H, '''              decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  Color.fromARGB(255, 226, 66, 188),
+                  Color.fromARGB(255, 244, 114, 124),
+                ],
+              )),
+              padding: EdgeInsets.all(20),''', '''              decoration: const BoxDecoration(
+                  color: Color(0xFF15151A),
+                  border: Border(
+                      left: BorderSide(color: Color(0xFF5CF2D9), width: 4))),
+              padding: EdgeInsets.all(20),''')
+    rep(H, '''      ),
+    ];
+    if (isIncomingOnly) {
+      children.addAll([''', '''      ),
+      _gvBanner(),
+    ];
+    if (isIncomingOnly) {
+      children.addAll([''')
+    rep(H, '''  Widget buildHelpCards(String updateUrl) {''', '''  /// Banner de GVenue® Remote en la columna izquierda: soporte y link a la página.
+  Widget _gvBanner() {
+    return InkWell(
+      onTap: () async =>
+          await launchUrl(Uri.parse('https://soporte.gvenue.com.ar/remoto')),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: const Color(0xFF08080A),
+            borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          loadIcon(34),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Soporte GVenue®',
+                    style: TextStyle(
+                        color: Color(0xFFF4F4EF),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13)),
+                Text('soporte.gvenue.com.ar',
+                    style: TextStyle(color: Color(0xFF5CF2D9), fontSize: 11)),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget buildHelpCards(String updateUrl) {''')
+
+    C = 'flutter/lib/common.dart'
+    rep(C, 'static const Color accent = Color(0xFF0071FF);', 'static const Color accent = Color(0xFF0E9C88);')
+    rep(C, 'static const Color accent50 = Color(0x770071FF);', 'static const Color accent50 = Color(0x770E9C88);')
+    rep(C, 'static const Color accent80 = Color(0xAA0071FF);', 'static const Color accent80 = Color(0xAA0E9C88);')
+    rep(C, 'static const Color idColor = Color(0xFF00B6F0);', 'static const Color idColor = Color(0xFF0E9C88);')
+    rep(C, 'static const Color button = Color(0xFF2C8CFF);', 'static const Color button = Color(0xFF0E9C88);')
+    rep(C, '  return Color(0xFF2C8CFF);', '  return Color(0xFF0E9C88);')
+    T = 'flutter/lib/desktop/widgets/titlebar_widget.dart'
+    rep(T, 'const backgroundStartColor = Color(0xFF0583EA);', 'const backgroundStartColor = Color(0xFF08080A);')
+    rep(T, 'const backgroundEndColor = Color(0xFF0697EA);', 'const backgroundEndColor = Color(0xFF08080A);')
+    rep('flutter/lib/desktop/pages/server_page.dart', '''            Color(0xff00bfe1),
+            Color(0xff0071ff),''', '''            Color(0xff08080a),
+            Color(0xff08080a),''')
+
+    # Nuestro servidor incrustado no es el público de RustDesk.
+    rep('src/common.rs', '''pub fn using_public_server() -> bool {
+    crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()
+}''', '''pub fn using_public_server() -> bool {
+    // GVenue® Remote: sin servidor cargado a mano se usa el nuestro, que no es el público de RustDesk.
+    is_public(config::RENDEZVOUS_SERVERS[0])
+        && crate::get_custom_rendezvous_server(get_option("custom-rendezvous-server")).is_empty()
+}''')
+
+    # Propiedades del .exe portable (el que se descarga) y de la librería.
+    rep('libs/portable/Cargo.toml', 'description = "RustDesk Remote Desktop"', 'description = "GVenue® Remote"')
+    for f in ['libs/portable/Cargo.toml', 'Cargo.toml']:
+        rep(f, 'LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."',
+            'LegalCopyright = "AGPL-3.0. Basado en RustDesk, © 2026 Purslane Tech Pte. Ltd. Modificado por GVenue."\nCompanyName = "GVenue"')
+        rep(f, 'ProductName = "RustDesk"', 'ProductName = "GVenue® Remote"')
+        rep(f, 'OriginalFilename = "rustdesk.exe"', 'OriginalFilename = "GVenueRemote.exe"')
+        rep(f, 'FileDescription = "RustDesk Remote Desktop"', 'FileDescription = "GVenue® Remote"')
+
+    rep('README.md', '<img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>',
+        '<img src="docs/gvenue-banner.png" alt="GVenue® Remote"><br>')
+parche_11()

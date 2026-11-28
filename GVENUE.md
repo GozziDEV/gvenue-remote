@@ -11,6 +11,8 @@ Base: tag `1.5.3` de https://github.com/rustdesk/rustdesk (commit 95cca3f). Lice
 | `flutter/lib/…` | Título de ventana y «Acerca de» (links de GVenue, crédito a RustDesk y link a este código). |
 | `flutter/windows/runner/Runner.rc` | Datos del .exe. |
 | `res/*.png`, `res/*.ico`, `flutter/assets/` | Íconos y logo de GVenue® Remote. |
+| `flutter/lib/…desktop_home_page.dart`, colores | Banner «Soporte GVenue®», sin degradés, teal en vez de azul; sin la sugerencia de «servidor propio». |
+| `libs/portable/Cargo.toml`, `Cargo.toml` | Datos del .exe descargable. |
 | `res/msi/preprocess.py` | No borra el crédito original de la licencia del .msi. |
 | `.github/workflows/gvenue-windows.yml` | Compila Windows x64 (exe portable + msi), sin firma. Se sacaron los workflows automáticos de RustDesk. |
 

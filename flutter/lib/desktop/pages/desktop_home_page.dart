@@ -110,6 +110,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           }
         },
       ),
+      _gvBanner(),
     ];
     if (isIncomingOnly) {
       children.addAll([
@@ -427,6 +428,39 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
+  /// Banner de GVenue® Remote en la columna izquierda: soporte y link a la página.
+  Widget _gvBanner() {
+    return InkWell(
+      onTap: () async =>
+          await launchUrl(Uri.parse('https://soporte.gvenue.com.ar/remoto')),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: const Color(0xFF08080A),
+            borderRadius: BorderRadius.circular(10)),
+        child: Row(children: [
+          loadIcon(34),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Soporte GVenue®',
+                    style: TextStyle(
+                        color: Color(0xFFF4F4EF),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13)),
+                Text('soporte.gvenue.com.ar',
+                    style: TextStyle(color: Color(0xFF5CF2D9), fontSize: 11)),
+              ],
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget buildHelpCards(String updateUrl) {
     if (!bind.isCustomClient() &&
         updateUrl.isNotEmpty &&
@@ -607,15 +641,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           margin: EdgeInsets.fromLTRB(
               0, marginTop, 0, bind.isIncomingOnly() ? marginTop : 0),
           child: Container(
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  Color.fromARGB(255, 226, 66, 188),
-                  Color.fromARGB(255, 244, 114, 124),
-                ],
-              )),
+              decoration: const BoxDecoration(
+                  color: Color(0xFF15151A),
+                  border: Border(
+                      left: BorderSide(color: Color(0xFF5CF2D9), width: 4))),
               padding: EdgeInsets.all(20),
               child: Column(
                   mainAxisAlignment: MainAxisAlignment.start,

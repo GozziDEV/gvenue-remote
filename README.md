@@ -13,7 +13,7 @@ y el workflow `.github/workflows/gvenue-windows.yml`, que compila Windows x64.
 ---
 
 <p align="center">
-  <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
+  <img src="docs/gvenue-banner.png" alt="GVenue® Remote"><br>
   <a href="#raw-steps-to-build">Build</a> •
   <a href="#how-to-build-with-docker">Docker</a> •
   <a href="#file-structure">Structure</a> •

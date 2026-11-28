@@ -51,3 +51,17 @@ icono(512).save(f'{R}/flutter/assets/icon.png')
 logo(True).save(f'{R}/flutter/assets/logo_dark.png')
 logo(False).save(f'{R}/flutter/assets/logo_light.png')
 print('ok')
+
+# Banner (portada del repo): fondo negro, logo y bajada.
+def banner():
+    W, H = 1600, 420
+    im = Image.new('RGBA', (W, H), BG); d = ImageDraw.Draw(im)
+    lg = logo(True); k = 150 / lg.height; lg = lg.resize((round(lg.width * k), 150), Image.LANCZOS)
+    im.paste(lg, ((W - lg.width) // 2, 95), lg)
+    f = ImageFont.truetype(ttf(os.path.join(FONTS, 'geist-latin.woff2')), 44)
+    txt = 'Soporte remoto de GVenue®, por servidor propio'
+    d.text(((W - d.textlength(txt, font=f)) / 2, 290), txt, font=f, fill=IVORY)
+    d.rectangle([0, H - 8, W, H], fill=TEAL)
+    os.makedirs(f'{R}/docs', exist_ok=True)
+    im.convert('RGB').save(f'{R}/docs/gvenue-banner.png')
+banner()
