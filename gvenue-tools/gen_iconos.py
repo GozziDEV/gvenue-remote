@@ -9,6 +9,25 @@ BG, IVORY, TEAL = (8, 8, 10, 255), (244, 244, 239, 255), (92, 242, 217, 255)
 INK_L, TEAL_L = (21, 21, 26, 255), (14, 156, 136, 255)
 
 def icono(px, fondo=True):
+    """28-nov (Javier): el ícono del programa es el isotipo de GVenue® (site/assets/favicon.svg), plano, sin degradé."""
+    S = 2048; k = S / 100
+    im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    if fondo:
+        d.rounded_rectangle([0, 0, S - 1, S - 1], radius=22 * k, fill=BG)
+    # Trazado del favicon: M40,6 A34,34 0 1 1 74,40 L48,40 L48,52 con translate(50 50) scale(.78) translate(-74 -12)
+    e = .78
+    P = lambda x, y: ((50 + e * (x - 74)) * k, (50 + e * (y - 12)) * k)
+    w = 10 * e * k
+    cx, cy = P(74, 6); r = 34 * e * k
+    d.arc([cx - r - w / 2, cy - r - w / 2, cx + r + w / 2, cy + r + w / 2], start=180, end=90, fill=TEAL, width=round(w))
+    x0, y0 = P(40, 6)                                  # punta de arriba: corte recto (square cap)
+    d.rectangle([x0 - w / 2, y0, x0 + w / 2, y0 + w / 2], fill=TEAL)
+    a, b, c = P(74, 40), P(48, 40), P(48, 52)
+    d.rectangle([b[0] - w / 2, a[1] - w / 2, a[0], a[1] + w / 2], fill=TEAL)            # tramo horizontal
+    d.rectangle([b[0] - w / 2, b[1], b[0] + w / 2, c[1] + w / 2], fill=TEAL)            # tramo vertical + corte recto
+    return im.resize((px, px), Image.LANCZOS)
+
+def icono_monitor(px, fondo=True):
     S = 2048; k = S / 64
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     if fondo:
