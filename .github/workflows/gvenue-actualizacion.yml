@@ -1,0 +1,77 @@
+# GVenue® Remote — prueba del botón «Actualizar»: instala una entrega en una máquina limpia, la abre, saca captura
+# y, si se le dan coordenadas, toca el botón y comprueba que quede instalada otra compilación.
+# La máquina se aísla de remote.gvenue.com.ar (no registra equipos de prueba); la web de versiones sí se consulta.
+name: GVenue Remote · actualización
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: "Entrega vieja que se instala (ej. gvr-1.5.3-3)"
+        type: string
+        required: true
+      click:
+        description: "x,y del botón Actualizar en la captura (vacío = solo capturar)"
+        type: string
+        default: ""
+
+jobs:
+  actualizar:
+    runs-on: windows-2022
+    steps:
+      - name: Instalar, abrir y actualizar
+        shell: powershell
+        env:
+          TAG: ${{ inputs.release-tag }}
+          CLICK: ${{ inputs.click }}
+        run: |
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 remote.gvenue.com.ar"
+          New-Item -ItemType Directory -Force out | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          Add-Type -Namespace GV -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.UIntPtr e);'
+          function Save-Screen($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\out\$name.png")
+          }
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GVenueRemote'
+          $exe = "$env:ProgramFiles\GVenueRemote\GVenueRemote.exe"
+
+          Invoke-WebRequest -Uri "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/GVenueRemote-1.5.3-x64.exe" -OutFile gvr.exe
+          Start-Process .\gvr.exe -ArgumentList '--silent-install'
+          foreach ($i in 1..40) { if ((Test-Path $exe) -and (Test-Path $key)) { break }; Start-Sleep 3 }
+          Start-Sleep 20
+          $antes = (Get-ItemProperty $key).BuildDate
+          "instalado: $antes"
+          "web ofrece: " + (Invoke-WebRequest -UseBasicParsing 'https://soporte.gvenue.com.ar/remoto?version=1').Content
+
+          Get-Process GVenueRemote -ErrorAction SilentlyContinue | Where-Object MainWindowTitle | Stop-Process -Force
+          Start-Process $exe
+          Start-Sleep 45
+          Save-Screen 'antes'
+
+          if ($env:CLICK) {
+            $x, $y = $env:CLICK.Split(',') | ForEach-Object { [int]$_ }
+            [GV.Mouse]::SetCursorPos($x, $y) | Out-Null
+            Start-Sleep 1
+            [GV.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+            [GV.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep 8
+            Save-Screen 'tocado'
+            foreach ($i in 1..50) { if ((Get-ItemProperty $key).BuildDate -ne $antes) { break }; Start-Sleep 5 }
+            Start-Sleep 30
+            $despues = (Get-ItemProperty $key).BuildDate
+            "después: $despues"
+            Save-Screen 'despues'
+            Get-Service GVenueRemote | Format-Table Name,Status
+            Copy-Item "$env:APPDATA\GVenueRemote\log" out\log -Recurse -ErrorAction SilentlyContinue
+            if ($despues -eq $antes) { throw "NO se actualizó" }
+            "ACTUALIZADO"
+          }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: actualizacion
+          path: out
