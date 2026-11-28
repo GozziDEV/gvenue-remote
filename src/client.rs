@@ -858,6 +858,13 @@ impl Client {
             NatType::from_i32(my_nat_type).unwrap_or(NatType::UNKNOWN_NAT)
         };
 
+        // GVenue® Remote: el hbbs OSS de GVenue no hace el KeyExchange que espera un cliente con
+        // sesión iniciada en la agenda (lejianwen/rustdesk-api#514) y tampoco usa ese token:
+        // a nuestro servidor no se le manda.
+        let mut token = token;
+        if rendezvous_server.split(':').next() == Some(RENDEZVOUS_SERVERS[0]) {
+            token.clear();
+        }
         let switch_code = interface.get_switch_code();
         let legacy_secure = !key.is_empty() && (!token.is_empty() || !switch_code.is_empty());
         let carries_offer = webrtc_offerer.as_ref().and_then(|g| g.stream()).is_some();
@@ -887,9 +894,13 @@ impl Client {
             }
         }
         if !exchanged && legacy_secure {
-            secure_tcp(&mut socket, &key)
-                .await
-                .map_err(|e| anyhow!("Failed to secure tcp: {}", e))?;
+            if let Err(e) = secure_tcp(&mut socket, &key).await {
+                // GVenue® Remote (#514): hbbs sin KeyExchange. Socket nuevo y sin token, en vez de cortar.
+                log::warn!("Failed to secure tcp with {}: {}, retrying without token", rendezvous_server, e);
+                socket = connect_tcp(&*rendezvous_server, CONNECT_TIMEOUT).await?;
+                my_addr = socket.local_addr();
+                token.clear();
+            }
         }
         // A token or switch code has always taken this socket straight to the punch without
         // waiting for the UDP NAT test. The WebRTC exchange does not replace that wait, it only
