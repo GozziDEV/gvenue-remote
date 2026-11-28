@@ -1,0 +1,214 @@
+# Parches de marca GVenue® Remote sobre RustDesk 1.5.3. Cada reemplazo debe encontrarse exactamente una vez.
+import sys, pathlib
+R = pathlib.Path(sys.argv[1])
+def rep(path, old, new, count=1):
+    if path.endswith('.rc'):  # el .rc tiene «\0» literal (barra + cero), no el carácter NUL
+        old, new = old.replace('\0', '\\0'), new.replace('\0', '\\0')
+    p = R / path; s = p.read_text(encoding='utf-8')
+    n = s.count(old)
+    if n != count: sys.exit(f'{path}: esperaba {count}, hay {n}: {old[:60]!r}')
+    p.write_text(s.replace(old, new), encoding='utf-8', newline='')
+    print('ok', path)
+
+# 1) Servidor incrustado: valores por defecto de GVenue, sobreescribibles al compilar (option_env!).
+rep('libs/hbb_common/src/config.rs',
+ 'pub const RENDEZVOUS_SERVERS: &[&str] = &["rs-ny.rustdesk.com"];\npub const RS_PUB_KEY: &str = "OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=";',
+ '''// GVenue® Remote: servidor propio incrustado. Se puede cambiar al compilar con las variables
+// RENDEZVOUS_SERVER, RS_PUB_KEY, RELAY_SERVER y API_SERVER (option_env!).
+pub const RENDEZVOUS_SERVERS: &[&str] = &[match option_env!("RENDEZVOUS_SERVER") {
+    Some(s) => s,
+    None => "remote.gvenue.com.ar",
+}];
+pub const RS_PUB_KEY: &str = match option_env!("RS_PUB_KEY") {
+    Some(s) => s,
+    None => "YXDjptMw1sq9MQEVfw8p2815BxbR5kD5Q0KVweIK7zQ=",
+};
+pub const BUILTIN_RELAY_SERVER: &str = match option_env!("RELAY_SERVER") {
+    Some(s) => s,
+    None => "remote.gvenue.com.ar",
+};
+pub const BUILTIN_API_SERVER: &str = match option_env!("API_SERVER") {
+    Some(s) => s,
+    None => "https://remote.gvenue.com.ar",
+};''')
+# Nombre interno (rutas, servicio, esquema de URL): sin ® ni espacios.
+rep('libs/hbb_common/src/config.rs',
+ 'pub static ref APP_NAME: RwLock<String> = RwLock::new("RustDesk".to_owned());',
+ 'pub static ref APP_NAME: RwLock<String> = RwLock::new("GVenueRemote".to_owned());')
+rep('libs/hbb_common/src/config.rs',
+ 'pub static ref ORG: RwLock<String> = RwLock::new("com.carriez".to_owned());',
+ 'pub static ref ORG: RwLock<String> = RwLock::new("ar.com.gvenue".to_owned());')
+
+# 2) API por defecto = la agenda de GVenue.
+rep('src/common.rs',
+ '''            return format!("http://{}", s);
+        }
+    }
+    "https://admin.rustdesk.com".to_owned()''',
+ '''            return format!("http://{}", s);
+        }
+    }
+    config::BUILTIN_API_SERVER.to_owned()''')
+# Con nuestro server incrustado (o el mismo host cargado a mano) la API es https://remote.gvenue.com.ar,
+# no http://host:21114.
+rep('src/common.rs',
+ '''    if !api.is_empty() {
+        return api.to_owned();
+    }
+    let s0 = get_custom_rendezvous_server(custom);''',
+ '''    if !api.is_empty() {
+        return api.to_owned();
+    }
+    let s0 = get_custom_rendezvous_server(custom);
+    if s0.is_empty() || s0 == config::RENDEZVOUS_SERVERS[0] {
+        return config::BUILTIN_API_SERVER.to_owned();
+    }''')
+# Nombre visible con ®.
+rep('src/common.rs',
+ '''#[inline]
+pub fn is_rustdesk() -> bool {''',
+ '''/// Nombre visible (ventanas, textos): «GVenue® Remote». El interno (APP_NAME) no lleva ® ni espacios.
+#[inline]
+pub fn get_app_display_name() -> String {
+    let n = get_app_name();
+    if n == "GVenueRemote" {
+        "GVenue® Remote".to_owned()
+    } else {
+        n
+    }
+}
+
+#[inline]
+pub fn is_rustdesk() -> bool {''')
+rep('src/lang.rs', 'let app_name = crate::get_app_name();\n                if !app_name.contains("RustDesk") {',
+    'let app_name = crate::common::get_app_display_name();\n                if !app_name.contains("RustDesk") {')
+
+# 3) Relay por defecto.
+rep('src/rendezvous_mediator.rs',
+ '''        if relay_server.is_empty() {
+            relay_server = crate::increase_port(&self.host, 1);
+        }
+        relay_server
+    }''',
+ '''        if relay_server.is_empty() && self.host == config::RENDEZVOUS_SERVERS[0] {
+            relay_server = config::BUILTIN_RELAY_SERVER.to_owned();
+        }
+        if relay_server.is_empty() {
+            relay_server = crate::increase_port(&self.host, 1);
+        }
+        relay_server
+    }''')
+
+# 4) Flutter: títulos de ventana con el nombre visible.
+rep('flutter/lib/common.dart',
+ '''String getWindowName({WindowType? overrideType}) {
+  final name = bind.mainGetAppNameSync();''',
+ '''/// GVenue® Remote: nombre visible (el interno no lleva ® ni espacios).
+String gvDisplayName() {
+  final n = bind.mainGetAppNameSync();
+  return n == 'GVenueRemote' ? 'GVenue® Remote' : n;
+}
+
+String getWindowName({WindowType? overrideType}) {
+  final name = gvDisplayName();''')
+rep('flutter/lib/main.dart',
+ '''              ? '${bind.mainGetAppNameSync()} Web Client V2 (Preview)'
+              : bind.mainGetAppNameSync(),''',
+ '''              ? '${gvDisplayName()} Web Client V2 (Preview)'
+              : gvDisplayName(),''')
+
+# 5) «Acerca de»: links de GVenue + crédito y fuente AGPL.
+F = 'flutter/lib/desktop/pages/desktop_setting_page.dart'
+rep(F, "launchUrlString('https://rustdesk.com/privacy.html');", "launchUrlString('https://gvenue.com.ar/legal/');")
+rep(F, '''                    launchUrlString('https://rustdesk.com');
+                  },
+                  child: Text(
+                    translate('Website'),''', '''                    launchUrlString('https://soporte.gvenue.com.ar/remoto');
+                  },
+                  child: Text(
+                    translate('Website'),''')
+rep(F, '''                  ).marginSymmetric(vertical: 4.0)),
+              Container(
+                decoration: const BoxDecoration(color: Color(0xFF2c8cff)),''', '''                  ).marginSymmetric(vertical: 4.0)),
+              InkWell(
+                  onTap: () {
+                    launchUrlString('https://github.com/GozziDEV/gvenue-remote');
+                  },
+                  child: Text(
+                    'Código fuente (AGPL-3.0) · basado en RustDesk',
+                    style: linkStyle,
+                  ).marginSymmetric(vertical: 4.0)),
+              Container(
+                decoration: const BoxDecoration(color: Color(0xFF08080A)),''')
+rep(F, '''                          Text(
+                            'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\\n$license',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          Text(
+                            translate('Slogan_tip'),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white),
+                          )''', '''                          Text(
+                            'GVenue® Remote — soporte remoto de GVenue®, por servidor propio.',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF5CF2D9)),
+                          ),
+                          Text(
+                            'Basado en RustDesk · Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\\n$license\\nVersión modificada por GVenue®, bajo la misma licencia AGPL-3.0: github.com/GozziDEV/gvenue-remote',
+                            style: const TextStyle(color: Color(0xFFF4F4EF)),
+                          ),''')
+
+# 6) .msi: no borrar el crédito de Purslane de la licencia.
+rep('res/msi/preprocess.py',
+ 'license_content = re.sub(r"Purslane(?: Tech Pte\\.)? Ltd", app_name, license_content, flags=re.IGNORECASE)',
+ 'pass  # GVenue® Remote: se mantiene el crédito original (AGPL-3.0)')
+
+# 7) Ventana principal: el runner busca/titula la ventana con este nombre => el visible.
+rep('src/flutter.rs', 'let name = crate::platform::wide_string(&crate::get_app_name());',
+    'let name = crate::platform::wide_string(&crate::common::get_app_display_name());')
+rep('src/core_main.rs', '''            &crate::platform::FLUTTER_RUNNER_WIN32_WINDOW_CLASS,
+            &crate::get_app_name(),''', '''            &crate::platform::FLUTTER_RUNNER_WIN32_WINDOW_CLASS,
+            &crate::common::get_app_display_name(),''')
+# 8) Datos del .exe (Propiedades → Detalles). Ojo: el .rc lleva «\0» literal => en Python "\\0".
+def rc(s): return s.replace('"\0"', '"\\0"')
+rep('flutter/windows/runner/Runner.rc', '''            VALUE "CompanyName", "Purslane Tech Pte. Ltd." "\0"
+            VALUE "FileDescription", "RustDesk Remote Desktop" "\0"''', '''            VALUE "CompanyName", "GVenue" "\0"
+            VALUE "FileDescription", "GVenue® Remote" "\0"''')
+rep('flutter/windows/runner/Runner.rc', '''            VALUE "InternalName", "rustdesk" "\0"
+            VALUE "LegalCopyright", "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved." "\0"
+            VALUE "OriginalFilename", "rustdesk.exe" "\0"
+            VALUE "ProductName", "RustDesk" "\0"''', '''            VALUE "InternalName", "GVenueRemote" "\0"
+            VALUE "LegalCopyright", "AGPL-3.0. Basado en RustDesk, © 2026 Purslane Tech Pte. Ltd. Modificado por GVenue." "\0"
+            VALUE "OriginalFilename", "GVenueRemote.exe" "\0"
+            VALUE "ProductName", "GVenue® Remote" "\0"''')
+
+# 9) Sesión iniciada en la agenda + hbbs OSS (lejianwen/rustdesk-api#514): «Failed to secure tcp: deadline has elapsed».
+#    El hbbs gratis no usa el token: a nuestro server no se le manda; y si igual no hay KeyExchange, socket nuevo sin cifrar.
+def parche_514():
+    rep('src/client.rs', '''        let switch_code = interface.get_switch_code();
+        let legacy_secure = !key.is_empty() && (!token.is_empty() || !switch_code.is_empty());''',
+    '''        // GVenue® Remote: el hbbs OSS de GVenue no hace el KeyExchange que espera un cliente con
+        // sesión iniciada en la agenda (lejianwen/rustdesk-api#514) y tampoco usa ese token:
+        // a nuestro servidor no se le manda.
+        let mut token = token;
+        if rendezvous_server.split(':').next() == Some(RENDEZVOUS_SERVERS[0]) {
+            token.clear();
+        }
+        let switch_code = interface.get_switch_code();
+        let legacy_secure = !key.is_empty() && (!token.is_empty() || !switch_code.is_empty());''')
+    rep('src/client.rs', '''        if !exchanged && legacy_secure {
+            secure_tcp(&mut socket, &key)
+                .await
+                .map_err(|e| anyhow!("Failed to secure tcp: {}", e))?;
+        }''', '''        if !exchanged && legacy_secure {
+            if let Err(e) = secure_tcp(&mut socket, &key).await {
+                // GVenue® Remote (#514): hbbs sin KeyExchange. Socket nuevo y sin token, en vez de cortar.
+                log::warn!("Failed to secure tcp with {}: {}, retrying without token", rendezvous_server, e);
+                socket = connect_tcp(&*rendezvous_server, CONNECT_TIMEOUT).await?;
+                my_addr = socket.local_addr();
+                token.clear();
+            }
+        }''')
+parche_514()
