@@ -453,3 +453,6 @@ pub fn check_software_update() {
     rep('flutter/lib/common.dart', '    if (!bind.isCustomClient()) {\n      platformFFI.registerEventHandler(\n          kCheckSoftwareUpdateFinish',
         "    // GVenue® Remote es «custom» para RustDesk, pero busca versiones en nuestra web.\n    if (!bind.isCustomClient() || bind.mainGetAppNameSync() == 'GVenueRemote') {\n      platformFFI.registerEventHandler(\n          kCheckSoftwareUpdateFinish")
 parche_12()
+
+# 13) 28-nov: en la app de autenticación (Authy) se ve «GVenue® Remote», no «RustDesk».
+rep('src/auth_2fa.rs', 'const ISSUER: &str = "RustDesk";', 'const ISSUER: &str = "GVenue® Remote";')
