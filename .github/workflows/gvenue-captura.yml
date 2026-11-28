@@ -8,6 +8,10 @@ on:
       release-tag:
         type: string
         required: true
+      conectar:
+        description: "Sin aislar ni capturar: solo abrirlo para ver en el servidor que se registra"
+        type: boolean
+        default: false
 
 jobs:
   captura:
@@ -17,8 +21,9 @@ jobs:
         shell: powershell
         env:
           TAG: ${{ inputs.release-tag }}
+          CONECTAR: ${{ inputs.conectar }}
         run: |
-          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 remote.gvenue.com.ar"
+          if ($env:CONECTAR -ne 'true') { Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 remote.gvenue.com.ar" }
           Invoke-WebRequest -Uri "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/GVenueRemote-1.5.3-x64.exe" -OutFile gvr.exe
           Start-Process .\gvr.exe
           Start-Sleep -Seconds 60
@@ -29,7 +34,8 @@ jobs:
           $g = [System.Drawing.Graphics]::FromImage($bmp)
           $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
           New-Item -ItemType Directory -Force out | Out-Null
-          $bmp.Save("$PWD\out\pantalla.png")
+          if ($env:CONECTAR -ne 'true') { $bmp.Save("$PWD\out\pantalla.png") } else { Set-Content out
+ota.txt "sin captura (no publicar ID ni clave)" }
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: captura
