@@ -1227,6 +1227,17 @@ pub fn get_app_name() -> String {
     hbb_common::config::APP_NAME.read().unwrap().clone()
 }
 
+/// Nombre visible (ventanas, textos): «GVenue® Remote». El interno (APP_NAME) no lleva ® ni espacios.
+#[inline]
+pub fn get_app_display_name() -> String {
+    let n = get_app_name();
+    if n == "GVenueRemote" {
+        "GVenue® Remote".to_owned()
+    } else {
+        n
+    }
+}
+
 #[inline]
 pub fn is_rustdesk() -> bool {
     hbb_common::config::APP_NAME.read().unwrap().eq("RustDesk")
@@ -1295,6 +1306,9 @@ fn get_api_server_(api: String, custom: String) -> String {
         return api.to_owned();
     }
     let s0 = get_custom_rendezvous_server(custom);
+    if s0.is_empty() || s0 == config::RENDEZVOUS_SERVERS[0] {
+        return config::BUILTIN_API_SERVER.to_owned();
+    }
     if !s0.is_empty() {
         let s = crate::increase_port(&s0, -2);
         if s == s0 {
@@ -1308,7 +1322,7 @@ fn get_api_server_(api: String, custom: String) -> String {
             return format!("http://{}", s);
         }
     }
-    "https://admin.rustdesk.com".to_owned()
+    config::BUILTIN_API_SERVER.to_owned()
 }
 
 #[inline]

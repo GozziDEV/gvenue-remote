@@ -1369,6 +1369,9 @@ impl RendezvousMediator {
         if relay_server.is_empty() {
             relay_server = provided_by_rendezvous_server;
         }
+        if relay_server.is_empty() && self.host == config::RENDEZVOUS_SERVERS[0] {
+            relay_server = config::BUILTIN_RELAY_SERVER.to_owned();
+        }
         if relay_server.is_empty() {
             relay_server = crate::increase_port(&self.host, 1);
         }

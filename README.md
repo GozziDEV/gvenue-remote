@@ -1,3 +1,17 @@
+# GVenue® Remote
+
+Cliente de soporte remoto de **GVenue®** (https://gvenue.com.ar), con el servidor propio de GVenue ya incluido
+(`remote.gvenue.com.ar`). Descarga: https://soporte.gvenue.com.ar/remoto
+
+**Es una versión modificada de [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.3**, © Purslane Tech Pte. Ltd.,
+distribuida bajo la misma licencia **AGPL-3.0** (ver `LICENCE`). «RustDesk» es marca de sus dueños; GVenue no la usa como propia.
+
+Cambios de GVenue (rama `gvenue`, ver `GVENUE.md`): nombre e íconos, servidor/relay/API/clave incrustados
+(sobreescribibles al compilar con `RENDEZVOUS_SERVER`, `RELAY_SERVER`, `API_SERVER`, `RS_PUB_KEY`), pantalla «Acerca de»
+y el workflow `.github/workflows/gvenue-windows.yml`, que compila Windows x64.
+
+---
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •

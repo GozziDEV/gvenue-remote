@@ -2617,7 +2617,7 @@ class _AboutState extends State<_About> {
                       .marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
-                    launchUrlString('https://rustdesk.com/privacy.html');
+                    launchUrlString('https://gvenue.com.ar/legal/');
                   },
                   child: Text(
                     translate('Privacy Statement'),
@@ -2625,14 +2625,22 @@ class _AboutState extends State<_About> {
                   ).marginSymmetric(vertical: 4.0)),
               InkWell(
                   onTap: () {
-                    launchUrlString('https://rustdesk.com');
+                    launchUrlString('https://soporte.gvenue.com.ar/remoto');
                   },
                   child: Text(
                     translate('Website'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
+              InkWell(
+                  onTap: () {
+                    launchUrlString('https://github.com/GozziDEV/gvenue-remote');
+                  },
+                  child: Text(
+                    'Código fuente (AGPL-3.0) · basado en RustDesk',
+                    style: linkStyle,
+                  ).marginSymmetric(vertical: 4.0)),
               Container(
-                decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
+                decoration: const BoxDecoration(color: Color(0xFF08080A)),
                 padding:
                     const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
                 child: SelectionArea(
@@ -2643,15 +2651,15 @@ class _AboutState extends State<_About> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
-                            style: const TextStyle(color: Colors.white),
-                          ),
-                          Text(
-                            translate('Slogan_tip'),
+                            'GVenue® Remote — soporte remoto de GVenue®, por servidor propio.',
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                color: Colors.white),
-                          )
+                                color: Color(0xFF5CF2D9)),
+                          ),
+                          Text(
+                            'Basado en RustDesk · Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license\nVersión modificada por GVenue®, bajo la misma licencia AGPL-3.0: github.com/GozziDEV/gvenue-remote',
+                            style: const TextStyle(color: Color(0xFFF4F4EF)),
+                          ),
                         ],
                       ),
                     ),

@@ -3060,8 +3060,14 @@ int versionCmp(String v1, String v2) {
   return bind.versionToNumber(v: v1) - bind.versionToNumber(v: v2);
 }
 
+/// GVenue® Remote: nombre visible (el interno no lleva ® ni espacios).
+String gvDisplayName() {
+  final n = bind.mainGetAppNameSync();
+  return n == 'GVenueRemote' ? 'GVenue® Remote' : n;
+}
+
 String getWindowName({WindowType? overrideType}) {
-  final name = bind.mainGetAppNameSync();
+  final name = gvDisplayName();
   switch (overrideType ?? kWindowType) {
     case WindowType.Main:
       return name;
