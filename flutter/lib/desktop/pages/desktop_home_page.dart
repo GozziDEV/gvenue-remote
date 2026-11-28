@@ -430,33 +430,41 @@ class _DesktopHomePageState extends State<DesktopHomePage>
 
   /// Banner de GVenue® Remote en la columna izquierda: soporte y link a la página.
   Widget _gvBanner() {
+    // Un renglón por texto, que se achica si no entra: la dirección no se corta.
+    Widget oneLine(String text, TextStyle style) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(text, maxLines: 1, softWrap: false, style: style));
     return InkWell(
       onTap: () async =>
           await launchUrl(Uri.parse('https://soporte.gvenue.com.ar/remoto')),
       child: Container(
+        width: double.infinity,
         margin: const EdgeInsets.fromLTRB(12, 18, 12, 12),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
             color: const Color(0xFF08080A),
             borderRadius: BorderRadius.circular(10)),
-        child: Row(children: [
-          loadIcon(34),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Soporte GVenue®',
-                    style: TextStyle(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              loadIcon(24),
+              const SizedBox(width: 8),
+              Expanded(
+                child: oneLine(
+                    'Soporte GVenue®',
+                    const TextStyle(
                         color: Color(0xFFF4F4EF),
                         fontWeight: FontWeight.bold,
                         fontSize: 13)),
-                Text('soporte.gvenue.com.ar',
-                    style: TextStyle(color: Color(0xFF5CF2D9), fontSize: 11)),
-              ],
-            ),
-          ),
-        ]),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            oneLine('soporte.gvenue.com.ar',
+                const TextStyle(color: Color(0xFF5CF2D9), fontSize: 12)),
+          ],
+        ),
       ),
     );
   }
