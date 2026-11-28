@@ -2322,7 +2322,15 @@ async fn key_exchange(conn: &mut Stream, key: &str, log_on_success: bool) -> Res
     let Some(rs_pk) = rs_pk else {
         bail!("Handshake failed: invalid public key from rendezvous server");
     };
-    match timeout(READ_TIMEOUT, conn.next()).await? {
+    // GVenue® Remote (#514/#482): el hbbs OSS no manda KeyExchange; esperar de más = servidor viejo, no error.
+    let next = match timeout(READ_TIMEOUT, conn.next()).await {
+        Ok(next) => next,
+        Err(_) => {
+            log::warn!("rendezvous server sent no key exchange, continuing as a legacy server");
+            return Ok(false);
+        }
+    };
+    match next {
         Some(Ok(bytes)) => {
             if let Ok(msg_in) = RendezvousMessage::parse_from_bytes(&bytes) {
                 match msg_in.union {

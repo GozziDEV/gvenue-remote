@@ -212,3 +212,26 @@ def parche_514():
             }
         }''')
 parche_514()
+
+# 10) Más de #514/#482 (pedido de la sesión del servidor, 28-nov): el hbbs OSS 1.1.16 nunca manda KeyExchange.
+#     a) key_exchange(): un timeout esperando el KeyExchange = «servidor viejo» (Ok(false)), no error.
+#     b) Con NUESTRO servidor no se intenta la señalización WebRTC cifrada (secure_tcp_required esperaría 18 s
+#        para nada): se descarta la oferta WebRTC de entrada y se hace el punch/relay de siempre.
+def parche_10():
+    rep('src/common.rs', '''    match timeout(READ_TIMEOUT, conn.next()).await? {''',
+    '''    // GVenue® Remote (#514/#482): el hbbs OSS no manda KeyExchange; esperar de más = servidor viejo, no error.
+    let next = match timeout(READ_TIMEOUT, conn.next()).await {
+        Ok(next) => next,
+        Err(_) => {
+            log::warn!("rendezvous server sent no key exchange, continuing as a legacy server");
+            return Ok(false);
+        }
+    };
+    match next {''')
+    rep('src/client.rs', '''        let carries_offer = webrtc_offerer.as_ref().and_then(|g| g.stream()).is_some();''',
+    '''        // GVenue® Remote (#514): nuestro hbbs OSS no cifra la señalización WebRTC; sin esperar, sin WebRTC.
+        if rendezvous_server.split(':').next() == Some(RENDEZVOUS_SERVERS[0]) {
+            webrtc_offerer = None;
+        }
+        let carries_offer = webrtc_offerer.as_ref().and_then(|g| g.stream()).is_some();''')
+parche_10()
