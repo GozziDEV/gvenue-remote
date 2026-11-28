@@ -470,31 +470,22 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   Widget buildHelpCards(String updateUrl) {
-    if (!bind.isCustomClient() &&
-        updateUrl.isNotEmpty &&
-        !isCardClosed &&
-        bind.mainUriPrefixSync().contains('rustdesk')) {
-      final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();
-      String btnText = isToUpdate ? 'Update' : 'Download';
-      GestureTapCallback onPressed = () async {
-        final Uri url = Uri.parse('https://rustdesk.com/download');
-        await launchUrl(url);
-      };
-      if (isToUpdate) {
-        onPressed = () {
-          handleUpdate(updateUrl);
-        };
-      }
+    // GVenue® Remote: solo se ofrece una entrega de nuestro repo (y se instala solo si la firma es nuestra).
+    if (updateUrl.startsWith(
+            'https://github.com/GozziDEV/gvenue-remote/releases/tag/') &&
+        !isCardClosed) {
+      final isToUpdate = isWindows && bind.mainIsInstalled();
+      final version = bind.mainGetNewVersion().replaceFirst('gvr-', '');
       return buildInstallCard(
           "Status",
-          "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} (${bind.mainGetNewVersion()}).",
-          btnText,
-          onPressed,
-          closeButton: true,
-          help: isToUpdate ? 'Changelog' : null,
-          link: isToUpdate
-              ? 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}'
-              : null);
+          'Hay una versión nueva de GVenue® Remote ($version).',
+          isToUpdate ? 'Update' : 'Download', () async {
+        if (isToUpdate) {
+          handleUpdate(updateUrl);
+        } else {
+          await launchUrl(Uri.parse('https://soporte.gvenue.com.ar/remoto'));
+        }
+      }, closeButton: true);
     }
     if (systemError.isNotEmpty) {
       return buildInstallCard("", systemError, "", () {});

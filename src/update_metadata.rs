@@ -28,11 +28,11 @@ const SIGNATURE_SCHEMA_VERSION: u32 = 1;
 const SIGNATURE_ALGORITHM: &str = "ed25519";
 
 const TRUSTED_UPDATE_KEYS: &[TrustedUpdateKey] = &[TrustedUpdateKey {
-    key_id: "2026-ed25519-main",
+    key_id: "gvenue-2026",
     algorithm: SIGNATURE_ALGORITHM,
     public_key: [
-        52, 214, 32, 65, 191, 134, 137, 75, 157, 74, 67, 221, 150, 161, 118, 215, 218, 35, 236,
-        156, 127, 120, 133, 156, 197, 141, 37, 22, 47, 106, 181, 177,
+        211, 0, 8, 238, 251, 230, 132, 150, 39, 255, 117, 7, 197, 88, 75, 233, 231, 190, 42, 241,
+        0, 194, 175, 25, 229, 155, 175, 228, 204, 7, 33, 191,
     ],
 }];
 

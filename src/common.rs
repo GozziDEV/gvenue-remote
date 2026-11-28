@@ -1057,8 +1057,29 @@ pub fn is_modifier(evt: &KeyEvent) -> bool {
     }
 }
 
+/// GVenue® Remote: tag con el que se compiló (gvr-1.5.3-N); vacío = compilación sin release.
+const GVR_RELEASE_TAG: Option<&str> = option_env!("GVR_RELEASE_TAG");
+/// Qué versión está ofrecida: la decide nuestra web, así una entrega no llega sola a todos.
+const GVR_UPDATE_CHECK_URL: &str = "https://soporte.gvenue.com.ar/remoto?version=1";
+
+/// «gvr-1.5.3-4» -> (1, 5, 3, 4). None si no es un tag nuestro.
+fn gvr_version(release_id: &str) -> Option<(u16, u16, u16, u16)> {
+    let (base, build) = release_id.strip_prefix("gvr-")?.split_once('-')?;
+    let mut n = Vec::new();
+    for part in base.split('.').chain(std::iter::once(build)) {
+        if part.is_empty() || !part.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        n.push(part.parse::<u16>().ok()?);
+    }
+    match n[..] {
+        [a, b, c, d] => Some((a, b, c, d)),
+        _ => None,
+    }
+}
+
 pub fn check_software_update() {
-    if is_custom_client() {
+    if gvr_version(GVR_RELEASE_TAG.unwrap_or_default()).is_none() {
         return;
     }
     let opt = LocalConfig::get_option(keys::OPTION_ENABLE_CHECK_UPDATE);
@@ -1097,8 +1118,8 @@ pub(crate) fn release_id_from_update_url(update_url: &str) -> ResultType<String>
     };
     let segments = segments.collect::<Vec<_>>();
     let release_id = match segments.as_slice() {
-        ["rustdesk", "rustdesk", "releases", "tag", release_id] => *release_id,
-        ["rustdesk", "rustdesk", "releases", "tag", release_id, ""] => *release_id,
+        ["GozziDEV", "gvenue-remote", "releases", "tag", release_id] => *release_id,
+        ["GozziDEV", "gvenue-remote", "releases", "tag", release_id, ""] => *release_id,
         _ => bail!(
             "Update URL is not a RustDesk release tag URL: {}",
             update_url
@@ -1128,21 +1149,10 @@ pub(crate) fn url_has_explicit_port(raw_url: &str) -> bool {
 }
 
 pub(crate) fn display_version_from_release_id(release_id: &str) -> ResultType<String> {
-    let display_version = release_id.strip_prefix('v').unwrap_or(release_id);
-    let segments = display_version.split('.').collect::<Vec<_>>();
-    if segments.len() != 3
-        || segments.iter().any(|segment| {
-            segment.is_empty()
-                || !segment.chars().all(|c| c.is_ascii_digit())
-                || segment.parse::<u16>().is_err()
-        })
-    {
+    if gvr_version(release_id).is_none() {
         bail!("Release id is not a stable display version: {}", release_id);
     }
-    if get_version_number(display_version) <= 0 {
-        bail!("Release id has invalid display version: {}", release_id);
-    }
-    Ok(display_version.to_owned())
+    Ok(release_id.trim_start_matches("gvr-").to_owned())
 }
 
 fn clear_software_update_url() {
@@ -1154,9 +1164,9 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
     let resp: hbb_common::VersionCheckResponse = serde_json::from_slice(&bytes)?;
     let response_url = resp.url;
     let release_id = release_id_from_update_url(&response_url)?;
-    let latest_release_version = display_version_from_release_id(&release_id)?;
+    let latest = gvr_version(&release_id);
 
-    if get_version_number(&latest_release_version) > get_version_number(crate::VERSION) {
+    if latest > gvr_version(GVR_RELEASE_TAG.unwrap_or_default()) {
         #[cfg(feature = "flutter")]
         {
             let mut m = HashMap::new();
@@ -1177,22 +1187,22 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 // Because the url is always `https://api.rustdesk.com/version/latest`.
 #[tokio::main(flavor = "current_thread")]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
-    let (request, url) =
-        hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());
+    // GVenue® Remote: un GET a nuestra web, sin mandar ningún dato del equipo.
+    let url = GVR_UPDATE_CHECK_URL.to_string();
     let proxy_conf = Config::get_socks();
     let tls_url = get_url_for_tls(&url, &proxy_conf);
     let tls_type = get_cached_tls_type(tls_url);
     let is_tls_not_cached = tls_type.is_none();
     let tls_type = tls_type.unwrap_or(TlsType::Rustls);
     let client = create_http_client_async(tls_type, false);
-    let latest_release_response: ResultType<_> = match client.post(&url).json(&request).send().await
+    let latest_release_response: ResultType<_> = match client.get(&url).send().await
     {
         Ok(resp) => Ok((tls_type, resp)),
         Err(err) => {
             if is_tls_not_cached && err.is_request() {
                 let tls_type = TlsType::NativeTls;
                 let client = create_http_client_async(tls_type, false);
-                match client.post(&url).json(&request).send().await {
+                match client.get(&url).send().await {
                     Ok(resp) => Ok((tls_type, resp)),
                     Err(err) => Err(err.into()),
                 }

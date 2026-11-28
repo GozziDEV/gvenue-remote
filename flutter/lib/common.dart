@@ -4113,7 +4113,8 @@ void earlyAssert() {
 
 void checkUpdate() {
   if (!isWeb) {
-    if (!bind.isCustomClient()) {
+    // GVenue® Remote es «custom» para RustDesk, pero busca versiones en nuestra web.
+    if (!bind.isCustomClient() || bind.mainGetAppNameSync() == 'GVenueRemote') {
       platformFFI.registerEventHandler(
           kCheckSoftwareUpdateFinish, kCheckSoftwareUpdateFinish,
           (Map<String, dynamic> evt) async {

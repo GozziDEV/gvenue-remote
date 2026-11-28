@@ -342,3 +342,114 @@ def parche_11():
     rep('README.md', '<img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>',
         '<img src="docs/gvenue-banner.png" alt="GVenue® Remote"><br>')
 parche_11()
+
+def sub(path, pattern, new):
+    import re
+    p = R / path; s = p.read_text(encoding='utf-8')
+    s2, n = re.subn(pattern, new, s, flags=re.S)
+    if n != 1: sys.exit(f'{path}: esperaba 1, hay {n}: {pattern[:60]!r}')
+    p.write_text(s2, encoding='utf-8', newline='')
+    print('ok', path)
+
+# 12) 28-nov (Javier: «sí, sumalo»): aviso de versión nueva + botón «Actualizar».
+#     Reusa el actualizador firmado de RustDesk, apuntado a nuestro repo y con nuestra clave.
+def parche_12():
+    C = 'src/common.rs'
+    rep(C, '''pub fn check_software_update() {
+    if is_custom_client() {
+        return;
+    }''', '''/// GVenue® Remote: tag con el que se compiló (gvr-1.5.3-N); vacío = compilación sin release.
+const GVR_RELEASE_TAG: Option<&str> = option_env!("GVR_RELEASE_TAG");
+/// Qué versión está ofrecida: la decide nuestra web, así una entrega no llega sola a todos.
+const GVR_UPDATE_CHECK_URL: &str = "https://soporte.gvenue.com.ar/remoto?version=1";
+
+/// «gvr-1.5.3-4» -> (1, 5, 3, 4). None si no es un tag nuestro.
+fn gvr_version(release_id: &str) -> Option<(u16, u16, u16, u16)> {
+    let (base, build) = release_id.strip_prefix("gvr-")?.split_once('-')?;
+    let mut n = Vec::new();
+    for part in base.split('.').chain(std::iter::once(build)) {
+        if part.is_empty() || !part.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        n.push(part.parse::<u16>().ok()?);
+    }
+    match n[..] {
+        [a, b, c, d] => Some((a, b, c, d)),
+        _ => None,
+    }
+}
+
+pub fn check_software_update() {
+    if gvr_version(GVR_RELEASE_TAG.unwrap_or_default()).is_none() {
+        return;
+    }''')
+    rep(C, '["rustdesk", "rustdesk", "releases", "tag", release_id] => *release_id,',
+        '["GozziDEV", "gvenue-remote", "releases", "tag", release_id] => *release_id,')
+    rep(C, '["rustdesk", "rustdesk", "releases", "tag", release_id, ""] => *release_id,',
+        '["GozziDEV", "gvenue-remote", "releases", "tag", release_id, ""] => *release_id,')
+    sub(C, r'(pub\(crate\) fn display_version_from_release_id\(release_id: &str\) -> ResultType<String> \{\n).*?\n\}\n',
+        r'''\1    if gvr_version(release_id).is_none() {
+        bail!("Release id is not a stable display version: {}", release_id);
+    }
+    Ok(release_id.trim_start_matches("gvr-").to_owned())
+}
+''')
+    rep(C, '''    let latest_release_version = display_version_from_release_id(&release_id)?;
+
+    if get_version_number(&latest_release_version) > get_version_number(crate::VERSION) {''',
+        '''    let latest = gvr_version(&release_id);
+
+    if latest > gvr_version(GVR_RELEASE_TAG.unwrap_or_default()) {''')
+    rep(C, '''    let (request, url) =
+        hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());''',
+        '''    // GVenue® Remote: un GET a nuestra web, sin mandar ningún dato del equipo.
+    let url = GVR_UPDATE_CHECK_URL.to_string();''')
+    rep(C, 'match client.post(&url).json(&request).send().await\n    {', 'match client.get(&url).send().await\n    {')
+    rep(C, 'match client.post(&url).json(&request).send().await {', 'match client.get(&url).send().await {')
+
+    A = 'src/updater/artifact.rs'
+    rep(A, 'format!("https://github.com/rustdesk/rustdesk/releases/download/{release_id}/");',
+        'format!("https://github.com/GozziDEV/gvenue-remote/releases/download/{release_id}/");')
+    rep(A, 'format!("{expected_artifact_url_prefix}rustdesk-update.json");',
+        'format!("{expected_artifact_url_prefix}gvr-update.json");')
+    rep(A, '''    if owner != "rustdesk"
+        || repo != "rustdesk"''', '''    if owner != "GozziDEV"
+        || repo != "gvenue-remote"''')
+
+    # Solo valen actualizaciones firmadas con NUESTRA clave (la privada vive en kvm).
+    sub('src/update_metadata.rs', r'const TRUSTED_UPDATE_KEYS: &\[TrustedUpdateKey\] = &\[TrustedUpdateKey \{.*?\n\}\];',
+        '''const TRUSTED_UPDATE_KEYS: &[TrustedUpdateKey] = &[TrustedUpdateKey {
+    key_id: "gvenue-2026",
+    algorithm: SIGNATURE_ALGORITHM,
+    public_key: [
+        211, 0, 8, 238, 251, 230, 132, 150, 39, 255, 117, 7, 197, 88, 75, 233, 231, 190, 42, 241,
+        0, 194, 175, 25, 229, 155, 175, 228, 204, 7, 33, 191,
+    ],
+}];''')
+
+    H = 'flutter/lib/desktop/pages/desktop_home_page.dart'
+    sub(H, r"    if \(!bind\.isCustomClient\(\) &&\n        updateUrl\.isNotEmpty &&\n        !isCardClosed &&\n        bind\.mainUriPrefixSync\(\)\.contains\('rustdesk'\)\) \{.*?\n    \}\n(    if \(systemError\.isNotEmpty\))",
+        r'''    // GVenue® Remote: solo se ofrece una entrega de nuestro repo (y se instala solo si la firma es nuestra).
+    if (updateUrl.startsWith(
+            'https://github.com/GozziDEV/gvenue-remote/releases/tag/') &&
+        !isCardClosed) {
+      final isToUpdate = isWindows && bind.mainIsInstalled();
+      final version = bind.mainGetNewVersion().replaceFirst('gvr-', '');
+      return buildInstallCard(
+          "Status",
+          'Hay una versión nueva de GVenue® Remote ($version).',
+          isToUpdate ? 'Update' : 'Download', () async {
+        if (isToUpdate) {
+          handleUpdate(updateUrl);
+        } else {
+          await launchUrl(Uri.parse('https://soporte.gvenue.com.ar/remoto'));
+        }
+      }, closeButton: true);
+    }
+\1''')
+
+    W = '.github/workflows/gvenue-windows.yml'
+    rep(W, '  VERSION: "1.5.3"\n', '  VERSION: "1.5.3"\n  # Queda grabado en el programa: con esto sabe si la web ofrece una más nueva.\n  GVR_RELEASE_TAG: ${{ inputs.release-tag }}\n')
+    rep('flutter/lib/common.dart', '    if (!bind.isCustomClient()) {\n      platformFFI.registerEventHandler(\n          kCheckSoftwareUpdateFinish',
+        "    // GVenue® Remote es «custom» para RustDesk, pero busca versiones en nuestra web.\n    if (!bind.isCustomClient() || bind.mainGetAppNameSync() == 'GVenueRemote') {\n      platformFFI.registerEventHandler(\n          kCheckSoftwareUpdateFinish")
+parche_12()
