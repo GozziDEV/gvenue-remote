@@ -1,0 +1,36 @@
+# GVenue® Remote — prueba visual: abre el .exe de un Release en una máquina limpia y saca una captura.
+# La máquina se aísla de remote.gvenue.com.ar para no registrar equipos de prueba en el servidor.
+name: GVenue Remote · captura
+
+on:
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        type: string
+        required: true
+
+jobs:
+  captura:
+    runs-on: windows-2022
+    steps:
+      - name: Abrir y capturar
+        shell: powershell
+        env:
+          TAG: ${{ inputs.release-tag }}
+        run: |
+          Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 remote.gvenue.com.ar"
+          Invoke-WebRequest -Uri "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/GVenueRemote-1.5.3-x64.exe" -OutFile gvr.exe
+          Start-Process .\gvr.exe
+          Start-Sleep -Seconds 60
+          Get-Process | Where-Object { $_.ProcessName -like '*GVenue*' -or $_.ProcessName -like 'gvr*' } | Format-Table Id,ProcessName,MainWindowTitle
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          New-Item -ItemType Directory -Force out | Out-Null
+          $bmp.Save("$PWD\out\pantalla.png")
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: captura
+          path: out
