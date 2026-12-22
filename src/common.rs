@@ -1079,6 +1079,9 @@ fn gvr_version(release_id: &str) -> Option<(u16, u16, u16, u16)> {
 }
 
 pub fn check_software_update() {
+    if hbb_common::config::is_store_package() {
+        return;
+    }
     if gvr_version(GVR_RELEASE_TAG.unwrap_or_default()).is_none() {
         return;
     }

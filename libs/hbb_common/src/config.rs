@@ -2929,8 +2929,20 @@ pub fn is_disable_account() -> bool {
     is_some_hard_opton("disable-account")
 }
 
+/// GVenue: la copia de Microsoft Store corre desde WindowsApps. Ahí no se instala
+/// como servicio ni se actualiza sola: de eso se encarga la Store.
+pub fn is_store_package() -> bool {
+    cfg!(windows)
+        && std::env::current_exe()
+            .map(|p| p.to_string_lossy().contains("\\WindowsApps\\"))
+            .unwrap_or(false)
+}
+
 #[inline]
 pub fn is_disable_installation() -> bool {
+    if is_store_package() {
+        return true;
+    }
     is_some_hard_opton("disable-installation")
 }
 

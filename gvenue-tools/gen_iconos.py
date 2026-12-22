@@ -59,14 +59,15 @@ def logo(oscuro):
     return im
 
 ico_sizes = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]
-big = icono(1024)
+# 22-dic: GV Remote usa su propio ícono (monitor con flecha), no el isotipo de las otras apps.
+big = icono_monitor(1024)
 big.save(f'{R}/res/icon.png'); big.save(f'{R}/res/mac-icon.png')
 for n, p in [('32x32.png', 32), ('64x64.png', 64), ('128x128.png', 128), ('128x128@2x.png', 256)]:
-    icono(p).save(f'{R}/res/{n}')
-icono(256).save(f'{R}/res/icon.ico', sizes=ico_sizes)
-icono(256).save(f'{R}/flutter/windows/runner/resources/app_icon.ico', sizes=ico_sizes)
-icono(64).save(f'{R}/res/tray-icon.ico', sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (48, 48), (64, 64)])
-icono(512).save(f'{R}/flutter/assets/icon.png')
+    icono_monitor(p).save(f'{R}/res/{n}')
+icono_monitor(256).save(f'{R}/res/icon.ico', sizes=ico_sizes)
+icono_monitor(256).save(f'{R}/flutter/windows/runner/resources/app_icon.ico', sizes=ico_sizes)
+icono_monitor(64).save(f'{R}/res/tray-icon.ico', sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (48, 48), (64, 64)])
+icono_monitor(512).save(f'{R}/flutter/assets/icon.png')
 logo(True).save(f'{R}/flutter/assets/logo_dark.png')
 logo(False).save(f'{R}/flutter/assets/logo_light.png')
 print('ok')
