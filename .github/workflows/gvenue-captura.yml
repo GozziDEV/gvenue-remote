@@ -7,7 +7,9 @@ on:
     inputs:
       release-tag:
         type: string
-        required: true
+      run-id:
+        description: "Captura para la Store: usa la carpeta de ese build en vez de un Release"
+        type: string
       conectar:
         description: "Sin aislar ni capturar: solo abrirlo para ver en el servidor que se registra"
         type: boolean
@@ -22,10 +24,18 @@ jobs:
         env:
           TAG: ${{ inputs.release-tag }}
           CONECTAR: ${{ inputs.conectar }}
+          RUN_ID: ${{ inputs.run-id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if ($env:CONECTAR -ne 'true') { Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 remote.gvenue.com.ar" }
-          Invoke-WebRequest -Uri "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/GVenueRemote-1.5.3-x64.exe" -OutFile gvr.exe
-          Start-Process .\gvr.exe
+          if ($env:CONECTAR -ne 'true' -and -not $env:RUN_ID) { Add-Content "$env:windir\System32\drivers\etc\hosts" "`n127.0.0.1 remote.gvenue.com.ar" }
+          if ($env:RUN_ID) {
+            Set-DisplayResolution -Width 1920 -Height 1080 -Force
+            gh run download $env:RUN_ID -R $env:GITHUB_REPOSITORY -n gvenue-remote-windows-x64-carpeta -D app
+            Start-Process .\app\GVenueRemote.exe
+          } else {
+            Invoke-WebRequest -Uri "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/GVenueRemote-1.5.3-x64.exe" -OutFile gvr.exe
+            Start-Process .\gvr.exe
+          }
           Start-Sleep -Seconds 60
           Get-Process | Where-Object { $_.ProcessName -like '*GVenue*' -or $_.ProcessName -like 'gvr*' } | Format-Table Id,ProcessName,MainWindowTitle
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
